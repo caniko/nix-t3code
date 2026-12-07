@@ -48,7 +48,9 @@ finer control. Option names stay compatible.
   writable because the server rewrites `settings.json` and `keybindings.json`
   itself (store symlinks break it). `mutable* = false` resets a file to its
   declaration on every activation when the module has effective declarations
-  for that file (files with no effective declarations are skipped).
+  for that file. The settings merge skips files with no effective settings or
+  keybinding declarations. Usage-limit sources are synced separately and do not
+  trigger a reset.
 - **Environment themes.** `themes.<id>` publishes theme files to
   `userdata/themes`, which the server hot-reloads and offers to all clients.
   `defaultTheme` makes connected clients adopt one, again whenever it changes.
@@ -64,7 +66,9 @@ finer control. Option names stay compatible.
   secret-provider reference.
 - **Linked environments.** `linkedEnvironments.<name>` links this environment
   to another machine's T3 Code server via its HTTPS `urls` or else an SSH
-  tunnel to a loopback port. `sshHost` takes one destination or a list of
+  tunnel to a loopback port. SSH login must work without prompting, and each
+  peer must enable `linkedEnvironmentsEnabled`. Without `urls`, set both `port`
+  and `localPort`. `sshHost` takes one destination or a list of
   routes tried in order (LAN, then VPN). A timer pairs over SSH, attempts
   renewal within a week of expiry (skipping unreachable peers), and leaves a
   desktop session per peer. With `linkMesh` and reachable `urls` configured on
