@@ -41,12 +41,14 @@ finer control. Option names stay compatible.
 
 - **Any T3 home.** `baseDir` replaces hardcoded `~/.t3` and is exported as
   `T3CODE_HOME`, so the desktop app, CLI and service agree.
-- **Every settings file.** `settings.json`, `keybindings.json`,
-  `client-settings.json` and `desktop-settings.json`, each with enforced keys
-  (`userSettings`, ...) and seeded keys (`userSettingsDefaults`, ...) that keep
-  later in-app edits. Files stay regular and writable because the server
-  rewrites `settings.json` and `keybindings.json` itself (store symlinks break
-  it). `mutable* = false` resets a file to its declaration on every activation.
+- **Every settings file.** `settings.json`, `client-settings.json`, and
+  `desktop-settings.json` support both enforced keys (`userSettings`, ...) and
+  seeded defaults (`userSettingsDefaults`, ...) that keep later in-app edits;
+  `keybindings.json` supports enforced rules only. Files stay regular and
+  writable because the server rewrites `settings.json` and `keybindings.json`
+  itself (store symlinks break it). `mutable* = false` resets a file to its
+  declaration on every activation when the module has effective declarations
+  for that file (files with no effective declarations are skipped).
 - **Environment themes.** `themes.<id>` publishes theme files to
   `userdata/themes`, which the server hot-reloads and offers to all clients.
   `defaultTheme` makes connected clients adopt one, again whenever it changes.
@@ -63,21 +65,24 @@ finer control. Option names stay compatible.
 - **Linked environments.** `linkedEnvironments.<name>` links this environment
   to another machine's T3 Code server via its HTTPS `urls` or else an SSH
   tunnel to a loopback port. `sshHost` takes one destination or a list of
-  routes tried in order (LAN, then VPN). A timer pairs over SSH, renews each
-  link before expiry, and leaves a desktop session per peer. With `linkMesh`
-  and this environment's own `urls`, it also links peers to each other and to
+  routes tried in order (LAN, then VPN). A timer pairs over SSH, attempts
+  renewal within a week of expiry (skipping unreachable peers), and leaves a
+  desktop session per peer. With `linkMesh` and reachable `urls` configured on
+  this environment and every peer, it also links peers to each other and to
   this one, so one machine with SSH to all joins machines that have none.
-- **Desktop connection.** `server.desktopProgram` saves the server and any
-  peers with link-timer sessions in the desktop app's connections
-  (`--import-connections`) and renews its session, for an app running with
-  `localEnvironmentEnabled = false`.
+- **Desktop connection.** With `server.enable = true` and an explicit
+  `server.port`, `server.desktopProgram` (which must support
+  `--import-connections` and be stopped when the import runs) saves the server
+  and any peers with link-timer sessions in the desktop app's connections and
+  renews its session, for an app running with `localEnvironmentEnabled = false`.
 - **Antigravity from the store.** `antigravityPackage` makes the `antigravity`
   provider run a store copy of the Antigravity CLI (such as nixpkgs'
-  `antigravity-cli`) instead of the runtime T3 Code downloads.
-  `antigravityHooks` installs `hooks.json` into the provider's private profile
-  (such as harbor-llm's `programs.harborLlm.lsp.antigravityHooks`, which
-  reports language-server errors in agent-edited files). Locate that instance's
-  MCP config at
+  `antigravity-cli`) instead of the runtime T3 Code downloads. Pass a hooks
+  file to `antigravityHooks` (such as harbor-llm's
+  `config.programs.harborLlm.lsp.antigravityHooks`, which reports
+  language-server errors in agent-edited files); the module installs it as
+  `hooks.json` in the provider's private profile. Locate that instance's MCP
+  config at
   `"${config.programs.t3code.antigravityConfigDir}/mcp_config.json"`.
 
 The server unit is Linux-only.
@@ -96,8 +101,10 @@ Pass `managementKeyFile` as an absolute runtime path string readable by the
 Home Manager user, not a Nix path literal or `builtins.readFile`, so the key
 stays out of the Nix store. Activation and `t3code.service` pre-start read the
 file, trim trailing newlines, and write `settings.json` with mode `0600`. If
-the file has not been created yet, `optional = true` (default) leaves that
-source unchanged; set `optional = false` to require it.
+the file has not been created yet, `optional = true` (default) skips updating
+that source without failing (note it does not preserve entries dropped by a
+`mutableUserSettings = false` settings reset); set `optional = false` to
+require it.
 
 Or set `managementKey = { provider = "vault"; reference = "proxy/management"; };`
 instead of `managementKeyFile`. `managementKey` enters the Nix store, so use it
